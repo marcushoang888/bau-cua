@@ -31,11 +31,12 @@ function clean(x){
 // Each player's result over a whole game. Above zero: the banker owes the player.
 function nets(game){const t={};for(const r of game.rounds)for(const n in r.bets)t[n]=(t[n]||0)+outcome(r.bets[n],r.dice);return t}
 
-function makeLedger({items=[],save=async()=>{},onSaved=()=>{}}={}){
-  const all=new Map(),pending=new Map(),sums=new WeakMap();let busy=false,fast=false,wake=null;
+// since: a fresh start. Older items stay in storage but no longer count.
+function makeLedger({since=0,items=[],save=async()=>{},onSaved=()=>{}}={}){
+  const all=new Map(),pending=new Map(),sums=new WeakMap();let busy=false,fast=false,wake=null,aside=0;
   const wait=ms=>new Promise(r=>{const t=setTimeout(r,fast?300:ms);wake=()=>{clearTimeout(t);r()}});
   const netsOf=x=>{if(!sums.has(x))sums.set(x,nets(x));return sums.get(x)}; // stored items never change, only get replaced
-  for(const x of items){const c=clean(x);if(c)all.set(c.id,c)}
+  for(const x of items){const c=clean(x);if(!c)continue;if(c.at<since)aside++;else all.set(c.id,c)}
   function put(item){const c=clean(item);if(!c)throw new Error('bad ledger item');all.set(c.id,c);pending.set(c.id,c);flush();return c}
   async function flush(){ // keeps trying until the item is stored
     if(busy)return;busy=true;let tries=0;
@@ -81,6 +82,6 @@ function makeLedger({items=[],save=async()=>{},onSaved=()=>{}}={}){
     put({...x,void:true});return null;
   }
   const hurry=()=>{fast=true;wake?.()}; // the server is about to stop
-  return{put,hurry,debt,profile,pay,undo,get:id=>all.get(id),saved:id=>!pending.has(id),get size(){return all.size},get waiting(){return pending.size}};
+  return{since,aside,put,hurry,debt,profile,pay,undo,get:id=>all.get(id),saved:id=>!pending.has(id),get size(){return all.size},get waiting(){return pending.size}};
 }
 module.exports={MEMBERS,FUN,KEYS,MAX,int,isId,isMember,isMoney,outcome,clean,nets,makeLedger};

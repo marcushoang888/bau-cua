@@ -1,7 +1,8 @@
 // WebSocket game server for the Bau Cua group game. The pages are on Netlify, and so is the ledger's storage.
 const http=require('http'),fs=require('fs'),path=require('path'),{randomInt,randomUUID,timingSafeEqual,createHash}=require('crypto'),{WebSocketServer}=require('ws');
 const{makeLedger}=require('./ledger.js'),{makeHub}=require('./game.js');
-const{LEDGER_URL,LEDGER_KEY,GROUP_CODE,RENDER,PORT=3000,LEDGER_FILE}=process.env;
+const{LEDGER_URL,LEDGER_KEY,GROUP_CODE,RENDER,PORT=3000,LEDGER_FILE,LEDGER_SINCE}=process.env;
+const since=LEDGER_SINCE?Date.parse(LEDGER_SINCE):0;if(!(since>=0&&since<=Date.now()))throw new Error('LEDGER_SINCE must be a past time, like 2026-01-31T12:00:00Z');
 if(!GROUP_CODE)throw new Error('Set GROUP_CODE, the code the group types once on each device');
 if(RENDER&&!(LEDGER_URL&&LEDGER_KEY))throw new Error('Set LEDGER_URL and LEDGER_KEY, or debts would be lost at every restart');
 
@@ -30,8 +31,8 @@ const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8'
       if(back?.at!=mark.at)throw new Error('storage did not return what was written');console.log('ledger storage: write and read OK');break
     }catch(e){if(i>8)throw e;console.error('storage check failed, trying again:',e.message);await new Promise(r=>setTimeout(r,1000))}
   }
-  let hub;const ledger=makeLedger({items,save:disk.save,onSaved:()=>hub?.refresh()});
-  hub=makeHub({randomInt,newId:()=>randomUUID(),ledger,tryCode});console.log(`ledger loaded: ${ledger.size} items`);
+  let hub;const ledger=makeLedger({since,items,save:disk.save,onSaved:()=>hub?.refresh()});
+  hub=makeHub({randomInt,newId:()=>randomUUID(),ledger,tryCode});console.log(`ledger loaded: ${ledger.size} items, ${ledger.aside} from before the fresh start left out`);
   const server=http.createServer((q,s)=>{
     const p=q.url.split('?')[0];
     if(p=='/health'||(p=='/'&&!LOCAL)){s.writeHead(200,{'content-type':'text/plain'});return s.end(`ok, storage ${LEDGER_URL?'connected':'local'}, ${ledger.waiting} waiting to save`)}

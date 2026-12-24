@@ -19,7 +19,8 @@ function makeHub({randomInt,newId,ledger,tryCode}){
   // After a server restart the banker's browser hands the room back. The ledger's copy of the game wins if it is longer.
   function restore(s,key){
     if(!s||typeof s!='object'||!/^\d{4}$/.test(s.pin)||rooms.has(s.pin)||!Array.isArray(s.players))return null;
-    let g=clean(s.game);if(!g)return null;const kept=ledger.get(g.id);
+    let g=clean(s.game);if(!g||g.at<ledger.since)return null; // a table from before a fresh start stays closed
+    const kept=ledger.get(g.id);
     if(kept?.void||(kept&&kept.banker!=g.banker))return null;
     if(kept&&kept.rounds.length>=g.rounds.length)g=clean(kept);else if(g.rounds.length)ledger.put(g);
     const r=newRoom(s.pin,key,g.banker);r.game=g;r.secs=int(s.secs,5,300)?s.secs:20;
